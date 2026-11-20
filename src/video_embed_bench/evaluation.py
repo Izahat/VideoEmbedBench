@@ -12,6 +12,7 @@ class EvaluationResult:
     backend: str
     sample_count: int
     top1_accuracy: float
+    recall_at_5: float
     mean_reciprocal_rank: float
     similarities: list[list[float]]
     sample_ids: list[str]
@@ -40,6 +41,7 @@ def evaluate(samples: list[VideoSample], backend: EmbeddingBackend) -> Evaluatio
         backend=backend.name,
         sample_count=len(samples),
         top1_accuracy=float(np.mean(ranks == 1)),
+        recall_at_5=float(np.mean(ranks <= min(5, len(samples)))),
         mean_reciprocal_rank=float(np.mean(1.0 / ranks)),
         similarities=similarities.tolist(),
         sample_ids=[s.sample_id for s in samples],

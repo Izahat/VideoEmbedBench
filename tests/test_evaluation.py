@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from video_embed_bench.contracts import EmbeddingBackend, TextEmbeddingExtractor, VideoEmbeddingExtractor, VideoSample
-from video_embed_bench.dataset import load_manifest
+from video_embed_bench.dataset import load_annotations, load_manifest
 from video_embed_bench.evaluation import evaluate
 
 
@@ -37,7 +37,26 @@ def test_matching_embeddings_score_perfect_retrieval(tmp_path):
     samples = [VideoSample(str(i), path, f"clip {i}", 15) for i, path in enumerate(paths)]
     result = evaluate(samples, EmbeddingBackend("fixed", FixedVideo(), FixedText()))
     assert result.top1_accuracy == 1.0
+    assert result.recall_at_5 == 1.0
     assert result.mean_reciprocal_rank == 1.0
+
+
+def test_msrvtt_annotations_load_positive_caption_and_absolute_video_path(tmp_path, monkeypatch):
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    video = videos / "video_001.mp4"
+    video.touch()
+    path = tmp_path / "dataset" / "annotations.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps({"samples": [{
+        "id": "video_001", "video": "../videos/video_001.mp4", "duration_seconds": 18.0,
+        "captions": {"positive": ["correct caption"], "negative": ["wrong caption"]},
+    }]}))
+    monkeypatch.chdir(tmp_path)
+    sample = load_annotations(Path("dataset/annotations.json"))[0]
+    assert sample.video_path == video
+    assert sample.video_path.is_absolute()
+    assert sample.caption == "correct caption"
 
 
 def test_mismatched_embedding_dimensions_are_reported(tmp_path):

@@ -1,22 +1,24 @@
 # VideoEmbedBench
 
-An extensible benchmark scaffold for text-to-video retrieval. It includes two interchangeable paired embedding backends:
+An extensible benchmark scaffold for text-to-video retrieval. `scripts/prepare_msrvtt.py` downloads 20 15–30 second clips from the Hugging Face MSR-VTT test split, stores them in `dataset/videos/`, and writes `dataset/annotations.json` with one positive and five negative captions per video. Negative captions are sampled from other selected videos. Dataset content stays local and is excluded from Git.
+
+The benchmark includes two interchangeable paired embedding backends:
 
 - **Qwen3-VL-Embedding-2B** — one multimodal encoder produces text and video embeddings in the same vector space. Video is sampled into frames by the upstream Qwen implementation.
 - **R3D-18 + SentenceTransformer** — a temporal 3D CNN produces Kinetics-400 class scores for a clip; a text encoder maps captions to similarities against the same class labels. This is a lightweight, label-space baseline and is not trained on this dataset.
 
-The included dataset contains 20 generated 15-second clips. It is reproducible and useful for checking installation, video decoding, inference, and retrieval reporting. It is **synthetic**, so scores do not represent real-world video understanding. Replace it with a licensed domain dataset for meaningful model comparisons.
+The synthetic smoke-test generator remains available as `scripts/generate_dataset.py`; MSR-VTT is the default evaluation dataset.
 
 ## Setup
 
-Python 3.11–3.13 and `ffmpeg` are recommended. The Qwen model card specifies `transformers>=4.57.0`, `qwen-vl-utils>=0.0.14`, and PyTorch 2.8. The optional R3D baseline also needs TorchVision, OpenCV, and Sentence Transformers.
+Python 3.11–3.13 and `ffmpeg` are recommended. The Qwen model card specifies `transformers>=4.57.0`, `qwen-vl-utils>=0.0.14`, and PyTorch 2.8. The Qwen utility uses Decord for video decoding to avoid a known TorchVision/PyAV API mismatch. The optional R3D baseline also needs TorchVision, OpenCV, and Sentence Transformers.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env
-python scripts/generate_dataset.py
+python scripts/prepare_msrvtt.py
 python scripts/benchmark.py download-model
 ```
 
@@ -25,11 +27,10 @@ The model snapshot is stored under `models/Qwen3-VL-Embedding-2B/`. Model files,
 ## Run a benchmark
 
 ```bash
-python scripts/benchmark.py evaluate-dataset --backend qwen
-python scripts/benchmark.py evaluate-dataset --backend r3d --device cpu
+python scripts/benchmark.py compare --backend all
 ```
 
-The CLI prints a Rich summary and saves the full similarity matrix and metrics as JSON in `results/`.
+The CLI prints Rich summaries and saves both models' Recall@1, Recall@5, and MRR together in `results/comparison.json`.
 
 ## Streamlit interface
 
@@ -41,13 +42,13 @@ The app exposes dataset, backend, device, frame count, sample previews, retrieva
 
 ## Dataset format
 
-`data/manifest.jsonl` has one JSON object per row:
+`dataset/annotations.json` stores one object per video:
 
 ```json
-{"id":"sample-01","video_path":"data/videos/sample_01.mp4","caption":"A person walks across a room.","duration_seconds":15}
+{"id":"video_001","video":"videos/video_001.mp4","duration_seconds":18.2,"captions":{"positive":["A person walks across a room."],"negative":["A dog catches a ball."]}}
 ```
 
-Paths are resolved relative to the project root. The evaluation reports diagonal text-to-video Top-1 accuracy and mean reciprocal rank; each caption is matched to the video on the same row.
+Video paths are resolved relative to `annotations.json`. Evaluation ranks all 20 videos for each positive caption and reports Recall@1, Recall@5, and MRR; the other videos supply the retrieval negatives.
 
 ## Add a model
 

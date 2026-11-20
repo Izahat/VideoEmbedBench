@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 load_dotenv(ROOT / ".env")
 
-from video_embed_bench.dataset import load_manifest
+from video_embed_bench.dataset import load_dataset
 
 st.set_page_config(page_title="Video Embed Bench", page_icon="🎬", layout="wide")
 st.title("🎬 Video Embedding Bench")
@@ -18,7 +18,7 @@ st.caption("Compare video and text embeddings on a small paired retrieval datase
 with st.sidebar:
     st.header("Run settings")
     backend_name = st.selectbox("Backend", ["Qwen3-VL-Embedding-2B", "R3D-18 + SentenceTransformer"])
-    manifest_path = st.text_input("JSONL manifest", os.getenv("DATASET_PATH", "data/manifest.jsonl"))
+    manifest_path = st.text_input("Dataset annotations", os.getenv("DATASET_PATH", "dataset/annotations.json"))
     device = st.selectbox("Device", ["auto", "cpu", "cuda"], index=["auto", "cpu", "cuda"].index(os.getenv("DEVICE", "auto")))
     max_frames = st.slider("Frames per video", 1, 64, int(os.getenv("MAX_FRAMES", "16")))
     model_path = st.text_input("Qwen model path", os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B"))
@@ -29,7 +29,7 @@ if not manifest.is_absolute():
     manifest = ROOT / manifest
 
 if manifest.exists():
-    samples = load_manifest(manifest)
+    samples = load_dataset(manifest)
     c1, c2, c3 = st.columns(3)
     c1.metric("Samples", len(samples))
     c2.metric("Clip duration", f"{min(s.duration_seconds for s in samples):g}–{max(s.duration_seconds for s in samples):g}s" if samples else "—")
@@ -46,7 +46,7 @@ if manifest.exists():
                 st.markdown(f"**{sample.sample_id}** · {sample.duration_seconds:g}s")
                 st.write(sample.caption)
 else:
-    st.info("Manifest not found. Generate the included clips with `python scripts/generate_dataset.py`.")
+    st.info("Dataset not found. Run `python scripts/prepare_msrvtt.py` to download the 20 MSR-VTT clips.")
     samples = []
 
 if run:
@@ -68,6 +68,7 @@ if run:
             a, b = st.columns(2)
             a.metric("Top-1 retrieval accuracy", f"{result.top1_accuracy:.1%}")
             b.metric("Mean reciprocal rank", f"{result.mean_reciprocal_rank:.3f}")
+            st.metric("Recall@5", f"{result.recall_at_5:.1%}")
             st.subheader("Text → video similarity")
             st.caption("Each row is a caption; columns are videos in manifest order.")
             matrix = {"Caption": result.captions}
@@ -84,4 +85,4 @@ if run:
             st.exception(exc)
 
 st.divider()
-st.caption("The included 20-clip set is synthetic and intended for pipeline smoke tests, not model-quality claims.")
+st.caption("MSR-VTT test subset; negative captions are other clips' positive captions.")
