@@ -1,4 +1,6 @@
+# syntax=docker/dockerfile:1
 FROM python:3.12-slim
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
 
 ARG HOST_UID=1000
 ARG HOST_GID=1000
@@ -21,7 +23,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && chown -R ${HOST_UID}:${HOST_GID} /home/bench
 
 COPY requirements.txt /app/requirements.txt
-RUN python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --system -r /app/requirements.txt
 
 COPY . /app
 RUN chown -R ${HOST_UID}:${HOST_GID} /app

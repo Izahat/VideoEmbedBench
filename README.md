@@ -14,6 +14,17 @@ Model pages: [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedd
 
 The MSR-VTT captions form the retrieval queries. The benchmark reports Recall@1, Recall@5, and MRR. The 19-video set is a quick local subset; the 100-video set is the larger comparison set. The full 10,000-video corpus workflow is not included.
 
+## Benchmark results: MSR-VTT (100 videos)
+
+| Rank | Model | Recall@1 | Recall@5 | MRR |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
+| 2 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
+| 3 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
+| 4 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
+
+**Winner:** Qwen3-VL-Embedding-2B. This run used 100 MSR-VTT videos, each 15–30 seconds long.
+
 ## Run everything with Docker
 
 Install Docker Engine with the Docker Compose plugin. From the project root, run:
@@ -29,6 +40,8 @@ docker compose -f docker/compose.yaml up --build
 ```
 
 Compose runs three stages in order and prints download progress in the terminal: it downloads both models into `models/`, prepares the 100-clip MSR-VTT dataset and derives the 19-clip subset, then downloads and prepares 100 Clotho audio clips. Once setup finishes, Streamlit starts and the logs show **http://localhost:8501**. Open that link, select a dataset and its compatible model, then click **Run evaluation**.
+
+The image installs Python dependencies with [uv](https://docs.astral.sh/uv/) and keeps its package download cache between builds; Docker also reuses the dependency layer while `requirements.txt` stays unchanged.
 
 The first startup downloads model weights and media, so it can take a while. Later starts reuse completed files. Use `docker compose -f docker/compose.yaml logs -f app` to view the app logs in another terminal, and `Ctrl+C` to stop the stack.
 
