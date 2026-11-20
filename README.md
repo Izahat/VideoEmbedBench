@@ -1,11 +1,12 @@
 # VideoEmbedBench
 
-An extensible benchmark scaffold for text-to-video retrieval. `scripts/prepare_msrvtt.py` downloads 20 15–30 second clips from the Hugging Face MSR-VTT test split, stores them in `dataset/videos/`, and writes `dataset/annotations.json` with one positive and five negative captions per video. Negative captions are sampled from other selected videos. Dataset content stays local and is excluded from Git.
+An extensible benchmark scaffold for text-to-video retrieval. `scripts/prepare_msrvtt.py` downloads 19 15–30 second clips from the Hugging Face MSR-VTT test split, stores them in `dataset/videos/`, and writes `dataset/annotations.json` with one positive and five negative captions per video. Negative captions are sampled from other selected videos. Dataset content stays local and is excluded from Git.
 
-The benchmark includes two interchangeable paired embedding backends:
+The benchmark includes three interchangeable paired embedding backends:
 
 - **Qwen3-VL-Embedding-2B** — one multimodal encoder produces text and video embeddings in the same vector space. Video is sampled into frames by the upstream Qwen implementation.
 - **R3D-18 + SentenceTransformer** — a temporal 3D CNN produces Kinetics-400 class scores for a clip; a text encoder maps captions to similarities against the same class labels. This is a lightweight, label-space baseline and is not trained on this dataset.
+- **BidirLM-Omni-2.5B-Embedding** — available in two modes: native video input, where the processor inserts frame timestamps into the ordered visual token sequence, and an image baseline that averages independently encoded frames.
 
 The synthetic smoke-test generator remains available as `scripts/generate_dataset.py`; MSR-VTT is the default evaluation dataset.
 
@@ -20,17 +21,23 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 python scripts/prepare_msrvtt.py
 python scripts/benchmark.py download-model
+python scripts/benchmark.py download-model --model-id BidirLM/BidirLM-Omni-2.5B-Embedding --destination models/BidirLM-Omni-2.5B-Embedding
 ```
 
-The model snapshot is stored under `models/Qwen3-VL-Embedding-2B/`. Model files, generated videos, and the local `.env` are excluded from Git. For CPU-only machines, install the CPU build of PyTorch appropriate to your platform before the remaining requirements. A 2B-parameter model is compute and memory intensive; no GPU was available in the development environment used to prepare this scaffold.
+Model snapshots are stored under `models/`. Model files, generated videos, and the local `.env` are excluded from Git. For CPU-only machines, install the CPU build of PyTorch appropriate to your platform before the remaining requirements. These multi-billion-parameter models are compute and memory intensive; no GPU was available in the development environment used to prepare this scaffold.
 
 ## Run a benchmark
 
 ```bash
 python scripts/benchmark.py compare --backend all
+python scripts/benchmark.py compare --backend bidirlm-native --max-frames 16
+python scripts/benchmark.py compare --backend bidirlm-frames --max-frames 16
+python scripts/benchmark.py compare --backend bidirlm-both --max-frames 8
 ```
 
-The CLI prints Rich summaries and saves both models' Recall@1, Recall@5, and MRR together in `results/comparison.json`.
+Both BidirLM runs save their metrics and similarity matrices under `results/` like the other backends. Native mode uses the model's video processor and timestamps; frame-mean mode encodes sampled frames independently and averages them. Use `--backend bidirlm-both` to compare only these modes, or `--backend all` to include Qwen and R3D.
+
+The CLI prints Rich summaries and saves each selected model's Recall@1, Recall@5, and MRR together in `results/comparison.json`.
 
 ## Streamlit interface
 
@@ -48,7 +55,7 @@ The app exposes dataset, backend, device, frame count, sample previews, retrieva
 {"id":"video_001","video":"videos/video_001.mp4","duration_seconds":18.2,"captions":{"positive":["A person walks across a room."],"negative":["A dog catches a ball."]}}
 ```
 
-Video paths are resolved relative to `annotations.json`. Evaluation ranks all 20 videos for each positive caption and reports Recall@1, Recall@5, and MRR; the other videos supply the retrieval negatives.
+Video paths are resolved relative to `annotations.json`. Evaluation ranks all 19 videos for each positive caption and reports Recall@1, Recall@5, and MRR; the other videos supply the retrieval negatives.
 
 ## Add a model
 

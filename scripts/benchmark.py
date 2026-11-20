@@ -22,8 +22,9 @@ load_dotenv(ROOT / ".env")
 @app.command()
 def evaluate_dataset(
     dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/annotations.json")), "--dataset", "-d"),
-    backend: str = typer.Option("qwen", "--backend", help="qwen or r3d"),
+    backend: str = typer.Option("qwen", "--backend", help="qwen, r3d, bidirlm (native video), or bidirlm-frames"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
+    bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
     output: Path = typer.Option(Path(os.getenv("RESULTS_DIR", "results")), "--output", "-o"),
     device: str = typer.Option(os.getenv("DEVICE", "auto"), "--device"),
     max_frames: int = typer.Option(int(os.getenv("MAX_FRAMES", "16")), "--max-frames", min=1, max=64),
@@ -36,8 +37,12 @@ def evaluate_dataset(
     elif backend == "r3d":
         from video_embed_bench.models.r3d import create_r3d_backend
         model = create_r3d_backend(device, max_frames)
+    elif backend in {"bidirlm", "bidirlm-native", "bidirlm-frames"}:
+        from video_embed_bench.models.bidirlm import create_bidirlm_backend
+        mode = "frame-mean" if backend == "bidirlm-frames" else "native"
+        model = create_bidirlm_backend(bidirlm_model_path, max_frames, device, mode)
     else:
-        raise typer.BadParameter("backend must be 'qwen' or 'r3d'")
+        raise typer.BadParameter("backend must be qwen, r3d, bidirlm, bidirlm-native, or bidirlm-frames")
     result = evaluate(samples, model)
     print_result(result)
     console.print(f"Saved detailed similarity matrix to [bold]{save_result(result, output)}[/bold]")
@@ -46,8 +51,9 @@ def evaluate_dataset(
 @app.command()
 def compare(
     dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/annotations.json")), "--dataset", "-d"),
-    backend: str = typer.Option("all", "--backend", help="qwen, r3d, or all"),
+    backend: str = typer.Option("all", "--backend", help="qwen, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
+    bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
     output: Path = typer.Option(Path("results/comparison.json"), "--output", "-o"),
     device: str = typer.Option(os.getenv("DEVICE", "auto"), "--device"),
     max_frames: int = typer.Option(int(os.getenv("MAX_FRAMES", "16")), "--max-frames", min=1, max=64),
@@ -56,7 +62,12 @@ def compare(
     from dataclasses import asdict
     import json
     samples = load_dataset(dataset)
-    names = ["qwen", "r3d"] if backend == "all" else [backend]
+    if backend == "all":
+        names = ["qwen", "r3d", "bidirlm-native", "bidirlm-frames"]
+    elif backend == "bidirlm-both":
+        names = ["bidirlm-native", "bidirlm-frames"]
+    else:
+        names = [backend]
     comparison = {"dataset": str(dataset), "sample_count": len(samples), "metrics": {}}
     for name in names:
         if name == "qwen":
@@ -65,8 +76,12 @@ def compare(
         elif name == "r3d":
             from video_embed_bench.models.r3d import create_r3d_backend
             model = create_r3d_backend(device, max_frames)
+        elif name in {"bidirlm", "bidirlm-native", "bidirlm-frames"}:
+            from video_embed_bench.models.bidirlm import create_bidirlm_backend
+            mode = "frame-mean" if name == "bidirlm-frames" else "native"
+            model = create_bidirlm_backend(bidirlm_model_path, max_frames, device, mode)
         else:
-            raise typer.BadParameter("backend must be qwen, r3d, or all")
+            raise typer.BadParameter("backend must be qwen, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all")
         result = evaluate(samples, model)
         comparison["metrics"][result.backend] = {
             "recall_at_1": result.top1_accuracy,

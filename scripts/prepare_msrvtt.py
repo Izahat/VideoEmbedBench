@@ -11,6 +11,7 @@ from huggingface_hub import hf_hub_download
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO_ID = "VLM2Vec/MSR-VTT"
+EXCLUDED_VIDEO_IDS = {"video7592"}
 
 
 def probe_duration(path: Path) -> float:
@@ -21,7 +22,7 @@ def probe_duration(path: Path) -> float:
     return float(raw)
 
 
-def prepare(output: Path, count: int = 20, minimum: float = 15, maximum: float = 30) -> Path:
+def prepare(output: Path, count: int = 19, minimum: float = 15, maximum: float = 30) -> Path:
     metadata_path = hf_hub_download(repo_id=REPO_ID, repo_type="dataset", filename="msrvtt_test_1k.json")
     rows = json.loads(Path(metadata_path).read_text(encoding="utf-8"))
     video_dir = output / "videos"
@@ -29,6 +30,8 @@ def prepare(output: Path, count: int = 20, minimum: float = 15, maximum: float =
 
     selected = []
     for row in rows:
+        if row["video_id"] in EXCLUDED_VIDEO_IDS:
+            continue
         segment_duration = float(row["end time"]) - float(row["start time"])
         if not minimum <= segment_duration <= maximum:
             continue
@@ -103,7 +106,7 @@ def prepare(output: Path, count: int = 20, minimum: float = 15, maximum: float =
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "dataset")
-    parser.add_argument("--count", type=int, default=20)
+    parser.add_argument("--count", type=int, default=19)
     parser.add_argument("--min-duration", type=float, default=15)
     parser.add_argument("--max-duration", type=float, default=30)
     args = parser.parse_args()

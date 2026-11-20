@@ -21,4 +21,4 @@ The Qwen model card describes a multimodal embedding model supporting video and 
 
 R3D-18 and a generic sentence encoder do not naturally share a vector space. To keep the baseline meaningful, the R3D classifier emits Kinetics-400 logits while text is mapped to similarities against the same 400 label descriptions. This baseline is class-label mediated and should not be interpreted as an aligned dense embedding model.
 
-The MSR-VTT dataset card identifies the test split as 1,000 videos with 1,000 captions. This project selects 20 rows whose annotated clip duration and downloaded MP4 duration are both between 15 and 30 seconds. Captions from other selected videos are stored as negatives. See the dataset card for source and citation.
+The MSR-VTT dataset card identifies the test split as 1,000 videos with 1,000 captions. This project selects 19 rows whose annotated clip duration and downloaded MP4 duration are both between 15 and 30 seconds, excluding source video `video7592`. Captions from other selected videos are stored as negatives. See the dataset card for source and citation.
