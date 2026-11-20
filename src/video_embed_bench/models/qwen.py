@@ -1,0 +1,42 @@
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+
+from ..contracts import EmbeddingBackend, TextEmbeddingExtractor, VideoEmbeddingExtractor
+
+
+class Qwen3VLEmbeddingBackend(VideoEmbeddingExtractor, TextEmbeddingExtractor):
+    """Qwen3-VL's shared multimodal embedding space for text and video."""
+
+    def __init__(self, model_path: str | Path, max_frames: int = 16):
+        source_root = Path(__file__).resolve().parents[3] / "help_files" / "Qwen3-VL-Embedding"
+        if not source_root.exists():
+            raise FileNotFoundError("Qwen helper source missing at help_files/Qwen3-VL-Embedding")
+        sys.path.insert(0, str(source_root))
+        from src.models.qwen3_vl_embedding import Qwen3VLEmbedder
+        self.model = Qwen3VLEmbedder(
+            model_name_or_path=str(model_path), max_frames=max_frames,
+            torch_dtype="auto",
+        )
+
+    def encode_videos(self, videos: Sequence[Path]) -> np.ndarray:
+        # Process one clip at a time to keep the memory footprint predictable.
+        chunks = [self.model.process([{"video": str(path)}]) for path in videos]
+        vectors = self._as_numpy(chunks)
+        return vectors
+
+    def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
+        chunks = [self.model.process([{"text": text} for text in texts[i:i + 16]]) for i in range(0, len(texts), 16)]
+        return self._as_numpy(chunks)
+
+    @staticmethod
+    def _as_numpy(chunks) -> np.ndarray:
+        rows = [chunk.detach().cpu().numpy() if hasattr(chunk, "detach") else np.asarray(chunk) for chunk in chunks]
+        return np.concatenate(rows, axis=0) if rows else np.empty((0, 0), dtype=np.float32)
+
+
+def create_qwen_backend(model_path: str | Path, max_frames: int = 16) -> EmbeddingBackend:
+    model = Qwen3VLEmbeddingBackend(model_path, max_frames)
+    return EmbeddingBackend("Qwen3-VL-Embedding-2B", model, model)

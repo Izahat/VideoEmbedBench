@@ -1,0 +1,20 @@
+# Local environment and secrets
+.env
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.streamlit/secrets.toml
+
+# Large or externally provided assets
+/help_files/
+/models/
+/data/
+/results/
+
+# Editor / OS files
+.DS_Store
+.idea/
+.vscode/
