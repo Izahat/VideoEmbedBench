@@ -1,74 +1,111 @@
 # VideoEmbedBench
 
-An extensible benchmark scaffold for text-to-video retrieval. `scripts/prepare_msrvtt.py` downloads 19 15–30 second clips from the Hugging Face MSR-VTT test split, stores them in `dataset/videos/`, and writes `dataset/annotations.json` with one positive and five negative captions per video. Negative captions are sampled from other selected videos. Dataset content stays local and is excluded from Git.
+Benchmark video-text and audio-text retrieval with Qwen3-VL-Embedding-2B, BidirLM-Omni-2.5B-Embedding, and an R3D-18 + SentenceTransformer baseline. Downloaded models, media, and results stay in local folders and are excluded from Git.
 
-The benchmark includes three interchangeable paired embedding backends:
+## What gets prepared
 
-- **Qwen3-VL-Embedding-2B** — one multimodal encoder produces text and video embeddings in the same vector space. Video is sampled into frames by the upstream Qwen implementation.
-- **R3D-18 + SentenceTransformer** — a temporal 3D CNN produces Kinetics-400 class scores for a clip; a text encoder maps captions to similarities against the same class labels. This is a lightweight, label-space baseline and is not trained on this dataset.
-- **BidirLM-Omni-2.5B-Embedding** — available in two modes: native video input, where the processor inserts frame timestamps into the ordered visual token sequence, and an image baseline that averages independently encoded frames.
+- `dataset/msrvtt_100/`: 100 MSR-VTT `test_1k` clips, filtered to 15–30 seconds.
+- `dataset/msrvtt_19/`: a 19-clip subset that reuses files from `msrvtt_100`.
+- `dataset/audio_100/`: 100 Clotho audio clips with five captions each.
+- `models/Qwen3-VL-Embedding-2B/` and `models/BidirLM-Omni-2.5B-Embedding/`: local Hugging Face model snapshots.
+- `results/`: benchmark JSON files, separated by dataset.
 
-The synthetic smoke-test generator remains available as `scripts/generate_dataset.py`; MSR-VTT is the default evaluation dataset.
+Model pages: [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B) and [BidirLM-Omni-2.5B-Embedding](https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding).
 
-## Setup
+The MSR-VTT captions form the retrieval queries. The benchmark reports Recall@1, Recall@5, and MRR. The 19-video set is a quick local subset; the 100-video set is the larger comparison set. The full 10,000-video corpus workflow is not included.
 
-Python 3.11–3.13 and `ffmpeg` are recommended. The Qwen model card specifies `transformers>=4.57.0`, `qwen-vl-utils>=0.0.14`, and PyTorch 2.8. The Qwen utility uses Decord for video decoding to avoid a known TorchVision/PyAV API mismatch. The optional R3D baseline also needs TorchVision, OpenCV, and Sentence Transformers.
+## Run everything with Docker
+
+Install Docker Engine with the Docker Compose plugin. From the project root, run:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
 cp .env.example .env
-python scripts/prepare_msrvtt.py
-python scripts/benchmark.py download-model
-python scripts/benchmark.py download-model --model-id BidirLM/BidirLM-Omni-2.5B-Embedding --destination models/BidirLM-Omni-2.5B-Embedding
 ```
 
-Model snapshots are stored under `models/`. Model files, generated videos, and the local `.env` are excluded from Git. For CPU-only machines, install the CPU build of PyTorch appropriate to your platform before the remaining requirements. These multi-billion-parameter models are compute and memory intensive; no GPU was available in the development environment used to prepare this scaffold.
-
-## Run a benchmark
+On Linux, set `HOST_UID` and `HOST_GID` in `.env` to the numbers printed by `id -u` and `id -g`. Then start the stack:
 
 ```bash
-python scripts/benchmark.py compare --backend all
-python scripts/benchmark.py compare --backend bidirlm-native --max-frames 16
-python scripts/benchmark.py compare --backend bidirlm-frames --max-frames 16
-python scripts/benchmark.py compare --backend bidirlm-both --max-frames 8
+docker compose -f docker/compose.yaml up --build
 ```
 
-Both BidirLM runs save their metrics and similarity matrices under `results/` like the other backends. Native mode uses the model's video processor and timestamps; frame-mean mode encodes sampled frames independently and averages them. Use `--backend bidirlm-both` to compare only these modes, or `--backend all` to include Qwen and R3D.
+Compose runs three stages in order and prints download progress in the terminal: it downloads both models into `models/`, prepares the 100-clip MSR-VTT dataset and derives the 19-clip subset, then downloads and prepares 100 Clotho audio clips. Once setup finishes, Streamlit starts and the logs show **http://localhost:8501**. Open that link, select a dataset and its compatible model, then click **Run evaluation**.
 
-The CLI prints Rich summaries and saves each selected model's Recall@1, Recall@5, and MRR together in `results/comparison.json`.
+The first startup downloads model weights and media, so it can take a while. Later starts reuse completed files. Use `docker compose -f docker/compose.yaml logs -f app` to view the app logs in another terminal, and `Ctrl+C` to stop the stack.
 
-## Streamlit interface
+For NVIDIA GPU inference, install the NVIDIA Container Toolkit and run:
 
 ```bash
-streamlit run app.py
+docker compose -f docker/compose.yaml -f docker/compose.gpu.yaml up --build
 ```
 
-The app exposes dataset, backend, device, frame count, sample previews, retrieval metrics, the similarity matrix, and a downloadable JSON result.
+The default Compose setup can run on CPU, but large embedding models will be slower. Model and dataset files are bind-mounted to the project folders, so they remain available after containers stop.
 
-## Dataset format
+## Run without Docker
 
-`dataset/annotations.json` stores one object per video:
-
-```json
-{"id":"video_001","video":"videos/video_001.mp4","duration_seconds":18.2,"captions":{"positive":["A person walks across a room."],"negative":["A dog catches a ball."]}}
-```
-
-Video paths are resolved relative to `annotations.json`. Evaluation ranks all 19 videos for each positive caption and reports Recall@1, Recall@5, and MRR; the other videos supply the retrieval negatives.
-
-## Add a model
-
-Implement `VideoEmbeddingExtractor.encode_videos(paths)` and `TextEmbeddingExtractor.encode_texts(texts)` under `src/video_embed_bench/models/`, then return an `EmbeddingBackend` that pairs the two encoders. Both must output two-dimensional arrays with the same embedding dimension and a shared semantic space. The evaluator checks input counts and dimensions before ranking.
-
-## Tests
-
-The unit tests use tiny deterministic fake encoders and do not download models:
+Install Python 3.12 and [uv](https://docs.astral.sh/uv/), then create an environment and install dependencies:
 
 ```bash
-pytest
+uv venv venv --python 3.12
 ```
 
-## Work notes
+Activate it in Bash:
 
-See [TODO.md](TODO.md) for the requested task checklist and implementation notes.
+```bash
+source venv/bin/activate
+```
+
+Or activate it in Fish:
+
+```fish
+source venv/bin/activate.fish
+```
+
+Then install the Python dependencies:
+
+```bash
+uv pip install -r requirements.txt
+```
+
+Download model weights into `models/`. Hugging Face shows per-file transfer progress and resumes interrupted downloads:
+
+```bash
+python scripts/download_models.py
+```
+
+To download only one model, use `--model qwen` or `--model bidirlm`. To refresh a local model snapshot, add `--force`.
+
+Prepare all three datasets (MSR-VTT 100, its 19-clip subset, and Clotho audio 100):
+
+```bash
+python scripts/prepare_all.py
+```
+
+The script skips complete datasets. Add `--force` to re-prepare them. You can also run an individual preparation script: `scripts/prepare_100_msrvtt.py`, `scripts/prepare_msrvtt_subset.py`, or `scripts/prepare_100.py`.
+
+Start the interface:
+
+```bash
+python scripts/run_streamlit.py
+```
+
+Open <http://localhost:8501>. Select **MSR-VTT 19-video subset**, **MSR-VTT test 100 videos**, or **Clotho audio test (100 clips)**. Video datasets offer Qwen, both BidirLM video modes, and R3D-18 + SentenceTransformer. The audio dataset offers BidirLM audio ↔ text. Results are saved under `results/msrvtt_19/`, `results/msrvtt_100/`, and `results/audio_100/`.
+
+## Run a benchmark from the terminal
+
+For example, compare the video backends on the 100-clip dataset:
+
+```bash
+python scripts/benchmark.py compare \
+  --dataset dataset/msrvtt_100/annotations.json \
+  --backend all
+```
+
+For audio:
+
+```bash
+python scripts/benchmark_audio.py --dataset dataset/audio_100/annotations.json
+```
+
+## Data and licenses
+
+MSR-VTT is fetched from [VLM2Vec/MSR-VTT](https://huggingface.co/datasets/VLM2Vec/MSR-VTT). The optional audio benchmark uses [Clotho](https://huggingface.co/datasets/gijs/clotho), with audio from Freesound and captions governed by the [Clotho terms](https://zenodo.org/records/4783391). Check the source dataset terms before redistributing downloaded files. Do not commit model weights, media, or benchmark results to Git.

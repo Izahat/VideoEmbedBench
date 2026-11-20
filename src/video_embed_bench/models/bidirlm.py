@@ -4,7 +4,7 @@ from typing import Sequence
 
 import numpy as np
 
-from ..contracts import EmbeddingBackend, TextEmbeddingExtractor, VideoEmbeddingExtractor
+from ..contracts import AudioEmbeddingExtractor, EmbeddingBackend, TextEmbeddingExtractor, VideoEmbeddingExtractor
 
 
 class BidirLMVideoEncoder(VideoEmbeddingExtractor, TextEmbeddingExtractor):
@@ -129,3 +129,53 @@ def create_bidirlm_backend(
     )
     method = "native video with timestamps" if video_mode == "native" else "sampled-frame mean"
     return EmbeddingBackend(f"BidirLM-Omni-2.5B ({method})", model, model)
+
+
+class BidirLMAudioEncoder(AudioEmbeddingExtractor, TextEmbeddingExtractor):
+    """Encode audio clips and text in BidirLM's shared embedding space."""
+
+    def __init__(self, model_path: str | Path, device: str = "auto"):
+        import torch
+        from sentence_transformers import SentenceTransformer
+
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        dtype = torch.float32
+        if device.startswith("cuda"):
+            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        self.model = SentenceTransformer(
+            str(model_path), trust_remote_code=True, device=device,
+            model_kwargs={"torch_dtype": dtype},
+        )
+
+    def encode_audios(self, audios: Sequence[Path]) -> np.ndarray:
+        import soundfile as sf
+
+        vectors = []
+        for path in audios:
+            waveform, sample_rate = sf.read(str(path), dtype="float32", always_2d=False)
+            if waveform.ndim == 2:
+                waveform = waveform.mean(axis=1)
+            vector = self.model.encode(
+                [{"array": waveform, "sampling_rate": int(sample_rate)}],
+                convert_to_numpy=True, normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+            vectors.append(np.asarray(vector[0], dtype=np.float32))
+        return np.asarray(vectors, dtype=np.float32)
+
+    def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
+        return np.asarray(
+            self.model.encode(
+                list(texts), convert_to_numpy=True, normalize_embeddings=True,
+                show_progress_bar=False,
+            ),
+            dtype=np.float32,
+        )
+
+
+def create_bidirlm_audio_backend(model_path: str | Path, device: str = "auto"):
+    from ..contracts import AudioEmbeddingBackend
+
+    model = BidirLMAudioEncoder(model_path, device)
+    return AudioEmbeddingBackend("BidirLM-Omni-2.5B audio", model, model)

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Iterable
 
-from .contracts import VideoSample
+from .contracts import AudioSample, VideoSample
 
 
 def load_manifest(path: Path) -> list[VideoSample]:
@@ -45,6 +45,27 @@ def load_annotations(path: Path) -> list[VideoSample]:
 def load_dataset(path: Path) -> list[VideoSample]:
     path = Path(path)
     return load_annotations(path) if path.suffix.lower() == ".json" else load_manifest(path)
+
+
+def load_audio_annotations(path: Path) -> list[AudioSample]:
+    """Load an audio-caption retrieval manifest produced by prepare_100.py."""
+    path = Path(path).resolve()
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    samples = []
+    for item in payload["samples"]:
+        audio_path = Path(item["audio"])
+        if not audio_path.is_absolute():
+            audio_path = (path.parent / audio_path).resolve()
+        captions = tuple(str(caption) for caption in item["captions"] if caption)
+        if not captions:
+            raise ValueError(f"Audio sample {item.get('id')} has no captions")
+        samples.append(AudioSample(
+            sample_id=str(item["id"]),
+            audio_path=audio_path,
+            captions=captions,
+            duration_seconds=float(item["duration_seconds"]),
+        ))
+    return samples
 
 
 def write_manifest(path: Path, rows: Iterable[dict]) -> None:

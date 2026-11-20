@@ -21,7 +21,7 @@ load_dotenv(ROOT / ".env")
 
 @app.command()
 def evaluate_dataset(
-    dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/annotations.json")), "--dataset", "-d"),
+    dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/msrvtt_100/annotations.json")), "--dataset", "-d"),
     backend: str = typer.Option("qwen", "--backend", help="qwen, r3d, bidirlm (native video), or bidirlm-frames"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
     bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
@@ -50,7 +50,7 @@ def evaluate_dataset(
 
 @app.command()
 def compare(
-    dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/annotations.json")), "--dataset", "-d"),
+    dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/msrvtt_100/annotations.json")), "--dataset", "-d"),
     backend: str = typer.Option("all", "--backend", help="qwen, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
     bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
@@ -60,6 +60,7 @@ def compare(
 ):
     """Compare one or both backends and save all scores in one JSON file."""
     from dataclasses import asdict
+    import gc
     import json
     samples = load_dataset(dataset)
     if backend == "all":
@@ -89,6 +90,11 @@ def compare(
             "mean_reciprocal_rank": result.mean_reciprocal_rank,
         }
         print_result(result)
+        del model
+        gc.collect()
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(comparison, ensure_ascii=False, indent=2), encoding="utf-8")
     console.print(f"Saved combined comparison to [bold]{output}[/bold]")

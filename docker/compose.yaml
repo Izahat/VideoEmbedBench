@@ -1,0 +1,73 @@
+services:
+  model-init:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    command: ["python", "scripts/download_models.py"]
+    environment:
+      HF_HOME: /home/bench/.cache/huggingface
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    volumes:
+      - ..:/app
+      - hf-cache:/home/bench/.cache/huggingface
+    restart: "no"
+
+  dataset-init:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    command: ["python", "scripts/prepare_all.py"]
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
+    environment:
+      HF_HOME: /home/bench/.cache/huggingface
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    volumes:
+      - ..:/app
+      - hf-cache:/home/bench/.cache/huggingface
+    restart: "no"
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    command:
+      - sh
+      - -c
+      - >-
+        echo 'VideoEmbedBench is starting. Open http://localhost:8501';
+        exec streamlit run app.py --server.address=0.0.0.0 --server.port=8501
+    depends_on:
+      dataset-init:
+        condition: service_completed_successfully
+    environment:
+      DATASET_CHOICE: msrvtt_100
+      DATASET_PATH: dataset/msrvtt_100/annotations.json
+      MODEL_PATH: models/Qwen3-VL-Embedding-2B
+      BIDIRLM_MODEL_PATH: models/BidirLM-Omni-2.5B-Embedding
+      DEVICE: auto
+      MAX_FRAMES: 8
+      HF_HOME: /home/bench/.cache/huggingface
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ports:
+      - "8501:8501"
+    volumes:
+      - ..:/app
+      - hf-cache:/home/bench/.cache/huggingface
+      - torch-cache:/home/bench/.cache/torch
+    restart: unless-stopped
+
+volumes:
+  hf-cache:
+  torch-cache:

@@ -23,7 +23,7 @@ class R3D18VideoEncoder(VideoEmbeddingExtractor):
     def encode_videos(self, videos: Sequence[Path]) -> np.ndarray:
         import cv2
         torch = self.torch
-        batches = []
+        logits = []
         for path in videos:
             capture = cv2.VideoCapture(str(path))
             total = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -44,9 +44,10 @@ class R3D18VideoEncoder(VideoEmbeddingExtractor):
             # TorchVision's R3D transforms accept (T, C, H, W) and return
             # (C, T, H, W), which is what the classifier expects after batching.
             clip = torch.from_numpy(np.stack(frames)).permute(0, 3, 1, 2)
-            batches.append(self.transform(clip).unsqueeze(0))
-        with torch.inference_mode():
-            logits = [self.model(clip.to(self.device)).cpu().numpy()[0] for clip in batches]
+            clip = self.transform(clip).unsqueeze(0).to(self.device)
+            with torch.inference_mode():
+                logits.append(self.model(clip).cpu().numpy()[0])
+            del clip
         return np.asarray(logits)
 
 

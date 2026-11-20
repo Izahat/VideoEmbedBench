@@ -12,8 +12,12 @@ __pycache__/
 /help_files/
 /models/
 /data/
-/dataset/
-/results/
+/dataset/*
+!/dataset/
+!/dataset/.gitkeep
+/results/*
+!/results/
+!/results/.gitkeep
 
 # Editor / OS files
 .DS_Store
