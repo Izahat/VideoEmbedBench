@@ -56,6 +56,7 @@ with st.sidebar:
     is_audio_choice = dataset_choice == "Clotho audio test (100 clips)"
     backend_options = ["BidirLM audio ↔ text"] if is_audio_choice else [
         "Qwen3-VL-Embedding-2B",
+        "Qwen3-VL-Embedding-8B (FP16 CPU/GPU offload)",
         "Cosmos-Embed1-448p-anomaly-detection (FP16 on GPU)",
         "EmbeddingGemma 2",
         "BidirLM native video (timestamps)",
@@ -70,7 +71,9 @@ with st.sidebar:
     )
     device = st.selectbox("Device", ["auto", "cpu", "cuda"], index=["auto", "cpu", "cuda"].index(os.getenv("DEVICE", "auto")))
     max_frames = st.slider("Frames per video", 1, 64, int(os.getenv("MAX_FRAMES", "16")))
-    if backend_name.startswith("Qwen"):
+    if backend_name.startswith("Qwen3-VL-Embedding-8B"):
+        qwen8b_model_path = st.text_input("Qwen 8B model path", "models/Qwen3-VL-Embedding-8B")
+    elif backend_name.startswith("Qwen"):
         model_path = st.text_input("Qwen: local path or Hugging Face ID", os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B"))
     elif backend_name.startswith("Cosmos"):
         cosmos_model_path = st.text_input("Cosmos: local path or Hugging Face ID", os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection"))
@@ -182,7 +185,10 @@ elif run:
             with st.spinner("Loading model and computing embeddings…"):
                 from video_embed_bench.evaluation import evaluate, save_result
 
-                if backend_name.startswith("Qwen"):
+                if backend_name.startswith("Qwen3-VL-Embedding-8B"):
+                    from video_embed_bench.models.qwen8b import create_qwen8b_backend
+                    backend = create_qwen8b_backend(resolve_model_reference(qwen8b_model_path), device)
+                elif backend_name.startswith("Qwen"):
                     from video_embed_bench.models.qwen import create_qwen_backend
                     backend = create_qwen_backend(resolve_model_reference(model_path), max_frames)
                 elif backend_name.startswith("Cosmos"):

@@ -12,6 +12,7 @@ from huggingface_hub import snapshot_download
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {
     "qwen": ("Qwen/Qwen3-VL-Embedding-2B", ROOT / "models/Qwen3-VL-Embedding-2B"),
+    "qwen8b": ("Qwen/Qwen3-VL-Embedding-8B", ROOT / "models/Qwen3-VL-Embedding-8B"),
     "bidirlm": (
         "BidirLM/BidirLM-Omni-2.5B-Embedding",
         ROOT / "models/BidirLM-Omni-2.5B-Embedding",

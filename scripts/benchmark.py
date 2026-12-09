@@ -22,11 +22,12 @@ load_dotenv(ROOT / ".env")
 @app.command()
 def evaluate_dataset(
     dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/msrvtt_100/annotations.json")), "--dataset", "-d"),
-    backend: str = typer.Option("qwen", "--backend", help="qwen, cosmos, embeddinggemma2, r3d, bidirlm, or bidirlm-frames"),
+    backend: str = typer.Option("qwen", "--backend", help="qwen, qwen8b, cosmos, embeddinggemma2, r3d, bidirlm, or bidirlm-frames"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
     bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
     cosmos_model_path: Path = typer.Option(Path(os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection")), "--cosmos-model-path"),
     embeddinggemma2_model_path: Path = typer.Option(Path(os.getenv("EMBEDDINGGEMMA2_MODEL_PATH", "models/embeddinggemma-2")), "--embeddinggemma2-model-path"),
+    qwen8b_model_path: Path = typer.Option(Path("models/Qwen3-VL-Embedding-8B"), "--qwen8b-model-path"),
     output: Path = typer.Option(Path(os.getenv("RESULTS_DIR", "results")), "--output", "-o"),
     device: str = typer.Option(os.getenv("DEVICE", "auto"), "--device"),
     max_frames: int = typer.Option(int(os.getenv("MAX_FRAMES", "16")), "--max-frames", min=1, max=64),
@@ -36,6 +37,9 @@ def evaluate_dataset(
     if backend == "qwen":
         from video_embed_bench.models.qwen import create_qwen_backend
         model = create_qwen_backend(model_path, max_frames)
+    elif backend == "qwen8b":
+        from video_embed_bench.models.qwen8b import create_qwen8b_backend
+        model = create_qwen8b_backend(qwen8b_model_path, device)
     elif backend == "cosmos":
         from video_embed_bench.models.cosmos import create_cosmos_backend
         model = create_cosmos_backend(cosmos_model_path, device)
@@ -50,7 +54,7 @@ def evaluate_dataset(
         mode = "frame-mean" if backend == "bidirlm-frames" else "native"
         model = create_bidirlm_backend(bidirlm_model_path, max_frames, device, mode)
     else:
-        raise typer.BadParameter("backend must be qwen, cosmos, embeddinggemma2, r3d, bidirlm, bidirlm-native, or bidirlm-frames")
+        raise typer.BadParameter("backend must be qwen, qwen8b, cosmos, embeddinggemma2, r3d, bidirlm, bidirlm-native, or bidirlm-frames")
     result = evaluate(samples, model)
     print_result(result)
     console.print(f"Saved detailed similarity matrix to [bold]{save_result(result, output)}[/bold]")
@@ -59,11 +63,12 @@ def evaluate_dataset(
 @app.command()
 def compare(
     dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/msrvtt_100/annotations.json")), "--dataset", "-d"),
-    backend: str = typer.Option("all", "--backend", help="qwen, cosmos, embeddinggemma2, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all"),
+    backend: str = typer.Option("all", "--backend", help="qwen, qwen8b, cosmos, embeddinggemma2, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
     bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
     cosmos_model_path: Path = typer.Option(Path(os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection")), "--cosmos-model-path"),
     embeddinggemma2_model_path: Path = typer.Option(Path(os.getenv("EMBEDDINGGEMMA2_MODEL_PATH", "models/embeddinggemma-2")), "--embeddinggemma2-model-path"),
+    qwen8b_model_path: Path = typer.Option(Path("models/Qwen3-VL-Embedding-8B"), "--qwen8b-model-path"),
     output: Path = typer.Option(Path("results/comparison.json"), "--output", "-o"),
     device: str = typer.Option(os.getenv("DEVICE", "auto"), "--device"),
     max_frames: int = typer.Option(int(os.getenv("MAX_FRAMES", "16")), "--max-frames", min=1, max=64),
@@ -74,7 +79,7 @@ def compare(
     import json
     samples = load_dataset(dataset)
     if backend == "all":
-        names = ["qwen", "cosmos", "embeddinggemma2", "r3d", "bidirlm-native", "bidirlm-frames"]
+        names = ["qwen", "qwen8b", "cosmos", "embeddinggemma2", "r3d", "bidirlm-native", "bidirlm-frames"]
     elif backend == "bidirlm-both":
         names = ["bidirlm-native", "bidirlm-frames"]
     else:
@@ -84,6 +89,9 @@ def compare(
         if name == "qwen":
             from video_embed_bench.models.qwen import create_qwen_backend
             model = create_qwen_backend(model_path, max_frames)
+        elif name == "qwen8b":
+            from video_embed_bench.models.qwen8b import create_qwen8b_backend
+            model = create_qwen8b_backend(qwen8b_model_path, device)
         elif name == "cosmos":
             from video_embed_bench.models.cosmos import create_cosmos_backend
             model = create_cosmos_backend(cosmos_model_path, device)
@@ -98,7 +106,7 @@ def compare(
             mode = "frame-mean" if name == "bidirlm-frames" else "native"
             model = create_bidirlm_backend(bidirlm_model_path, max_frames, device, mode)
         else:
-            raise typer.BadParameter("backend must be qwen, cosmos, embeddinggemma2, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all")
+            raise typer.BadParameter("backend must be qwen, qwen8b, cosmos, embeddinggemma2, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all")
         result = evaluate(samples, model)
         comparison["metrics"][result.backend] = {
             "recall_at_1": result.top1_accuracy,

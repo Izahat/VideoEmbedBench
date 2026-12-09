@@ -16,6 +16,14 @@
 
 ## Результаты бенчмарка: MSR-VTT (100 видео)
 
+Чтобы проверить оригинальную [Qwen3-VL-Embedding-8B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-8B), скачай её командой `python scripts/download_models.py --model qwen8b` и запусти:
+
+```bash
+python scripts/benchmark.py compare --dataset dataset/msrvtt_100/annotations.json --backend qwen8b --device cuda --output results/qwen8b_msrvtt_100.json
+```
+
+Оригинальные веса загружаются в FP16; слои распределяются между GPU, CPU и при необходимости диском. Обработка видео и перенос слоёв требуют дополнительной памяти и могут работать медленно.
+
 Чтобы проверить [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) на том же наборе, скачай модель командой `python scripts/download_models.py --model embeddinggemma2`, затем запусти:
 
 ```bash
@@ -26,14 +34,15 @@ python scripts/benchmark.py compare --dataset dataset/msrvtt_100/annotations.jso
 
 | Место | Модель | Recall@1 | Recall@5 | MRR |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | EmbeddingGemma 2 | 81% | 93% | 0.869 |
-| 2 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
-| 3 | Cosmos-Embed1-448p-anomaly-detection (FP16) | 75% | 92% | 0.828 |
-| 4 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
-| 5 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
-| 6 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
+| 1 | Qwen3-VL-Embedding-8B (FP16) | 83% | 97% | 0.885 |
+| 2 | EmbeddingGemma 2 | 81% | 93% | 0.869 |
+| 3 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
+| 4 | Cosmos-Embed1-448p-anomaly-detection (FP16) | 75% | 92% | 0.828 |
+| 5 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
+| 6 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
+| 7 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
 
-**Победитель по Recall@1 и MRR:** EmbeddingGemma 2. Лучший Recall@5 у Qwen3-VL. В этом запуске использовались 100 видео MSR-VTT длительностью 15–30 секунд.
+**Победитель:** Qwen3-VL-Embedding-8B. В этом запуске использовались 100 видео MSR-VTT длительностью 15–30 секунд.
 
 ## Запуск всего проекта через Docker
 
