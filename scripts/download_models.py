@@ -20,6 +20,10 @@ MODELS = {
         "nvidia/Cosmos-Embed1-448p-anomaly-detection",
         ROOT / "models/Cosmos-Embed1-448p-anomaly-detection",
     ),
+    "embeddinggemma2": (
+        "google/embeddinggemma-2",
+        ROOT / "models/embeddinggemma-2",
+    ),
 }
 
 

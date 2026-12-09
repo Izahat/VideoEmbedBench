@@ -57,6 +57,7 @@ with st.sidebar:
     backend_options = ["BidirLM audio ↔ text"] if is_audio_choice else [
         "Qwen3-VL-Embedding-2B",
         "Cosmos-Embed1-448p-anomaly-detection (FP16 on GPU)",
+        "EmbeddingGemma 2",
         "BidirLM native video (timestamps)",
         "BidirLM sampled-frame mean",
         "R3D-18 + SentenceTransformer",
@@ -74,6 +75,9 @@ with st.sidebar:
     elif backend_name.startswith("Cosmos"):
         cosmos_model_path = st.text_input("Cosmos: local path or Hugging Face ID", os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection"))
         st.caption("Cosmos uses eight 448×448 frames per video and FP16 weights on CUDA.")
+    elif backend_name == "EmbeddingGemma 2":
+        embeddinggemma2_model_path = st.text_input("EmbeddingGemma 2: local path or Hugging Face ID", os.getenv("EMBEDDINGGEMMA2_MODEL_PATH", "models/embeddinggemma-2"))
+        st.caption("EmbeddingGemma 2 uses BF16 on supported GPUs and FP32 otherwise.")
     if backend_name == "BidirLM audio ↔ text":
         bidirlm_model_path = st.text_input("BidirLM audio model: local path or Hugging Face ID", os.getenv("BIDIRLM_MODEL_PATH", "BidirLM/BidirLM-Omni-2.5B-Embedding"))
     elif backend_name.startswith("BidirLM"):
@@ -184,6 +188,9 @@ elif run:
                 elif backend_name.startswith("Cosmos"):
                     from video_embed_bench.models.cosmos import create_cosmos_backend
                     backend = create_cosmos_backend(resolve_model_reference(cosmos_model_path), device)
+                elif backend_name == "EmbeddingGemma 2":
+                    from video_embed_bench.models.embeddinggemma2 import create_embeddinggemma2_backend
+                    backend = create_embeddinggemma2_backend(resolve_model_reference(embeddinggemma2_model_path), device)
                 elif backend_name.startswith("BidirLM"):
                     from video_embed_bench.models.bidirlm import create_bidirlm_backend
                     mode = "frame-mean" if "frame mean" in backend_name else "native"

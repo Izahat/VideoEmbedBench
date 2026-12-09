@@ -16,15 +16,24 @@ The MSR-VTT captions form the retrieval queries. The benchmark reports Recall@1,
 
 ## Benchmark results: MSR-VTT (100 videos)
 
+To evaluate [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) on the same dataset, download it with `python scripts/download_models.py --model embeddinggemma2`, then run:
+
+```bash
+python scripts/benchmark.py compare --dataset dataset/msrvtt_100/annotations.json --backend embeddinggemma2 --device cuda --output results/embeddinggemma2_msrvtt_100.json
+```
+
+It uses BF16 on supported GPUs, FP32 otherwise, and the SearchQuery text prompt.
+
 | Rank | Model | Recall@1 | Recall@5 | MRR |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
-| 2 | Cosmos-Embed1-448p-anomaly-detection (FP16) | 75% | 92% | 0.828 |
-| 3 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
-| 4 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
-| 5 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
+| 1 | EmbeddingGemma 2 | 81% | 93% | 0.869 |
+| 2 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
+| 3 | Cosmos-Embed1-448p-anomaly-detection (FP16) | 75% | 92% | 0.828 |
+| 4 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
+| 5 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
+| 6 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
 
-**Winner:** Qwen3-VL-Embedding-2B. This run used 100 MSR-VTT videos, each 15–30 seconds long.
+**Winner by Recall@1 and MRR:** EmbeddingGemma 2. Qwen3-VL has the best Recall@5. This run used 100 MSR-VTT videos, each 15–30 seconds long.
 
 ## Run everything with Docker
 

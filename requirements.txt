@@ -9,7 +9,7 @@ pytest>=8,<10
 # Video / baseline model
 torch==2.8.*
 torchvision>=0.23,<0.24
-sentence-transformers>=5.4.0
+sentence-transformers>=6.1.0,<7
 librosa>=0.10.0
 soundfile>=0.12
 opencv-python-headless>=4.10
@@ -17,7 +17,7 @@ datasets>=3,<5
 pyarrow>=20,<25
 
 # Qwen3-VL embedding backend; see the model card and help_files/Qwen3-VL-Embedding
-transformers>=5.5.0
+transformers>=5.23.0,<6
 einops>=0.8,<1
 accelerate>=1.12
 qwen-vl-utils[decord]>=0.0.14
