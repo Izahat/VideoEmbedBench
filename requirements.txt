@@ -18,6 +18,7 @@ pyarrow>=20,<25
 
 # Qwen3-VL embedding backend; see the model card and help_files/Qwen3-VL-Embedding
 transformers>=5.5.0
+einops>=0.8,<1
 accelerate>=1.12
 qwen-vl-utils[decord]>=0.0.14
 decord>=0.6.0

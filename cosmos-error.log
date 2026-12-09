@@ -1,0 +1,152 @@
+Loading weights:   0%|          | 0/820 [00:00<?, ?it/s]Loading weights:  15%|█▍        | 119/820 [00:00<00:00, 1176.55it/s]Loading weights:  32%|███▏      | 263/820 [00:00<00:00, 1297.88it/s]Loading weights:  48%|████▊     | 393/820 [00:00<00:00, 875.10it/s] Loading weights:  60%|██████    | 493/820 [00:01<00:00, 366.90it/s]Loading weights:  68%|██████▊   | 560/820 [00:01<00:00, 263.02it/s]Loading weights:  76%|███████▌  | 622/820 [00:01<00:00, 305.43it/s]Loading weights:  86%|████████▌ | 702/820 [00:01<00:00, 312.91it/s]Loading weights:  91%|█████████▏| 750/820 [00:01<00:00, 310.61it/s]Loading weights:  97%|█████████▋| 792/820 [00:02<00:00, 271.79it/s]Loading weights: 100%|██████████| 820/820 [00:02<00:00, 361.21it/s]
+[transformers] [1mCosmosEmbed1 LOAD REPORT[0m from: models/Cosmos-Embed1-448p-anomaly-detection
+Key         | Status   |                                                                            
+------------+----------+----------------------------------------------------------------------------
+logit_scale | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([1]) vs model:torch.Size([])
+logit_bias  | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([1]) vs model:torch.Size([])
+
+Notes:
+- MISMATCH:	ckpt weights were loaded, but they did not match the original empty weight shapes.
+╭───────────────────────── Traceback (most recent call last) ─────────────────────────╮
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/transforme │
+│ rs/modeling_utils.py:4608 in _finalize_model_loading                                │
+│                                                                                     │
+│   4605 │   │   │                                                                    │
+│   4606 │   │   │   # Move missing (and potentially mismatched) keys and             │
+│        non-persistent buffers back to their expected device from                    │
+│   4607 │   │   │   # meta device (because they were not moved when loading the      │
+│        weights as they were not in the loaded state dict)                           │
+│ ❱ 4608 │   │   │   model._move_missing_keys_from_meta_to_device(                    │
+│   4609 │   │   │   │   loading_info.missing_and_mismatched(),                       │
+│   4610 │   │   │   │   load_config.device_map,                                      │
+│   4611 │   │   │   │   load_config.device_mesh,                                     │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/transforme │
+│ rs/modeling_utils.py:4862 in _move_missing_keys_from_meta_to_device                 │
+│                                                                                     │
+│   4859 │   │   # The tied weight keys are in the "missing" usually, but they should │
+│        not be moved (they will be tied anyway)                                      │
+│   4860 │   │   # This is especially important because if they are moved, they will  │
+│        lose the `_is_hf_initialized` flag, and they                                 │
+│   4861 │   │   # will be re-initialized for nothing (which can be quite long)       │
+│ ❱ 4862 │   │   for key in missing_keys - self.all_tied_weights_keys.keys():         │
+│   4863 │   │   │   param = self.get_parameter_or_buffer(key)                        │
+│   4864 │   │   │   param_device = get_device(device_map, key,                       │
+│        valid_torch_device=True)                                                     │
+│   4865 │   │   │   value = torch.empty_like(param, device=param_device)             │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/torch/nn/m │
+│ odules/module.py:1962 in __getattr__                                                │
+│                                                                                     │
+│   1959 │   │   │   modules = self.__dict__["_modules"]                              │
+│   1960 │   │   │   if name in modules:                                              │
+│   1961 │   │   │   │   return modules[name]                                         │
+│ ❱ 1962 │   │   raise AttributeError(                                                │
+│   1963 │   │   │   f"'{type(self).__name__}' object has no attribute '{name}'"      │
+│   1964 │   │   )                                                                    │
+│   1965                                                                              │
+╰─────────────────────────────────────────────────────────────────────────────────────╯
+AttributeError: 'CosmosEmbed1' object has no attribute 'all_tied_weights_keys'
+
+During handling of the above exception, another exception occurred:
+
+╭───────────────────────── Traceback (most recent call last) ─────────────────────────╮
+│ /home/izi/Projects/TTS/VideoEmbedBench/scripts/benchmark.py:84 in compare           │
+│                                                                                     │
+│    81 │   │   │   model = create_qwen_backend(model_path, max_frames)               │
+│    82 │   │   elif name == "cosmos":                                                │
+│    83 │   │   │   from video_embed_bench.models.cosmos import create_cosmos_backend │
+│ ❱  84 │   │   │   model = create_cosmos_backend(cosmos_model_path, device)          │
+│    85 │   │   elif name == "r3d":                                                   │
+│    86 │   │   │   from video_embed_bench.models.r3d import create_r3d_backend       │
+│    87 │   │   │   model = create_r3d_backend(device, max_frames)                    │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/src/video_embed_bench/models/cosmos.py:81 in │
+│ create_cosmos_backend                                                               │
+│                                                                                     │
+│   78                                                                                │
+│   79                                                                                │
+│   80 def create_cosmos_backend(model_path: str | Path, device: str = "auto") ->     │
+│      EmbeddingBackend:                                                              │
+│ ❱ 81 │   model = CosmosEmbed1Encoder(model_path, device)                            │
+│   82 │   precision = "FP16" if model.dtype == model.torch.float16 else "FP32"       │
+│   83 │   return EmbeddingBackend(f"Cosmos-Embed1-448p-anomaly-detection             │
+│      ({precision})", model, model)                                                  │
+│   84                                                                                │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/src/video_embed_bench/models/cosmos.py:41 in │
+│ __init__                                                                            │
+│                                                                                     │
+│   38 │   │   self.torch = torch                                                     │
+│   39 │   │   self.device = device                                                   │
+│   40 │   │   self.dtype = torch.float16 if device.startswith("cuda") else           │
+│      torch.float32                                                                  │
+│ ❱ 41 │   │   self.model = AutoModel.from_pretrained(                                │
+│   42 │   │   │   str(model_path),                                                   │
+│   43 │   │   │   trust_remote_code=True,                                            │
+│   44 │   │   │   dtype=self.dtype,                                                  │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/transforme │
+│ rs/models/auto/auto_factory.py:389 in from_pretrained                               │
+│                                                                                     │
+│   386 │   │   │   │   cls.register(config.__class__, model_class, exist_ok=True)    │
+│   387 │   │   │   model_class.register_for_auto_class(auto_class=cls)               │
+│   388 │   │   │   model_class = add_generation_mixin_to_remote_model(model_class)   │
+│ ❱ 389 │   │   │   return model_class.from_pretrained(                               │
+│   390 │   │   │   │   pretrained_model_name_or_path, *model_args, config=config,    │
+│       **hub_kwargs, **kwargs                                                        │
+│   391 │   │   │   )                                                                 │
+│   392 │   │   elif has_local_code:                                                  │
+│                                                                                     │
+│ /home/izi/.cache/huggingface/modules/transformers_modules/Cosmos_hyphen_Embed1_hyph │
+│ en_448p_hyphen_anomaly_hyphen_detection/2425ed9e81eacd95/modeling_embed1.py:258 in  │
+│ from_pretrained                                                                     │
+│                                                                                     │
+│   255 │   │   │                                                                     │
+│   256 │   │   │   return model_with_te                                              │
+│   257 │   │   else:                                                                 │
+│ ❱ 258 │   │   │   return super().from_pretrained(pretrained_model_name_or_path,     │
+│       **kwargs)                                                                     │
+│   259                                                                               │
+│   260                                                                               │
+│   261 AutoModel.register(CosmosEmbed1Config, CosmosEmbed1)                          │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/transforme │
+│ rs/modeling_utils.py:4438 in from_pretrained                                        │
+│                                                                                     │
+│   4435 │   │   │   loading_info, disk_offload_index = cls._load_pretrained_model(   │
+│   4436 │   │   │   │   model, state_dict, checkpoint_files, load_config             │
+│   4437 │   │   │   )                                                                │
+│ ❱ 4438 │   │   │   loading_info = cls._finalize_model_loading(model, load_config,   │
+│        loading_info)                                                                │
+│   4439 │   │   model.eval()  # Set model in evaluation mode to deactivate Dropout   │
+│        modules by default                                                           │
+│   4440 │   │   model.set_use_kernels(use_kernels, kernel_config)                    │
+│   4441                                                                              │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/transforme │
+│ rs/modeling_utils.py:4624 in _finalize_model_loading                                │
+│                                                                                     │
+│   4621 │   │   │   # Adjust missing and unexpected keys                             │
+│   4622 │   │   │   model._adjust_missing_and_unexpected_keys(loading_info)          │
+│   4623 │   │   finally:                                                             │
+│ ❱ 4624 │   │   │   log_state_dict_report(                                           │
+│   4625 │   │   │   │   model=model,                                                 │
+│   4626 │   │   │   │                                                                │
+│        pretrained_model_name_or_path=load_config.pretrained_model_name_or_path,     │
+│   4627 │   │   │   │   ignore_mismatched_sizes=load_config.ignore_mismatched_sizes, │
+│                                                                                     │
+│ /home/izi/Projects/TTS/VideoEmbedBench/venv/lib/python3.12/site-packages/transforme │
+│ rs/utils/loading_report.py:316 in log_state_dict_report                             │
+│                                                                                     │
+│   313 │   │   │   "the above report!"                                               │
+│   314 │   │   )                                                                     │
+│   315 │   if not ignore_mismatched_sizes and loading_info.mismatched_keys:          │
+│ ❱ 316 │   │   raise RuntimeError(                                                   │
+│   317 │   │   │   "You set `ignore_mismatched_sizes` to `False`, thus raising an    │
+│       error. For details look at the above report!"                                 │
+│   318 │   │   )                                                                     │
+│   319                                                                               │
+╰─────────────────────────────────────────────────────────────────────────────────────╯
+RuntimeError: You set `ignore_mismatched_sizes` to `False`, thus raising an error. For 
+details look at the above report!

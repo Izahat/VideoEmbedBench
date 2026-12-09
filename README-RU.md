@@ -7,10 +7,10 @@
 - `dataset/msrvtt_100/` — 100 роликов из раздела MSR-VTT `test_1k`, длительностью от 15 до 30 секунд.
 - `dataset/msrvtt_19/` — набор из 19 роликов, повторно использующий файлы из `msrvtt_100`.
 - `dataset/audio_100/` — 100 аудиозаписей Clotho, каждая с пятью подписями.
-- `models/Qwen3-VL-Embedding-2B/` и `models/BidirLM-Omni-2.5B-Embedding/` — локальные копии моделей с Hugging Face.
+- `models/Qwen3-VL-Embedding-2B/`, `models/BidirLM-Omni-2.5B-Embedding/` и `models/Cosmos-Embed1-448p-anomaly-detection/` — локальные копии моделей с Hugging Face.
 - `results/` — JSON-файлы результатов, разложенные по наборам данных.
 
-Страницы моделей: [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B) и [BidirLM-Omni-2.5B-Embedding](https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding).
+Страницы моделей: [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B), [BidirLM-Omni-2.5B-Embedding](https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding) и [Cosmos-Embed1-448p-anomaly-detection](https://huggingface.co/nvidia/Cosmos-Embed1-448p-anomaly-detection).
 
 Подписи к MSR-VTT используются как текстовые запросы для поиска. Бенчмарк считает Recall@1, Recall@5 и MRR. Набор из 19 роликов подходит для быстрой проверки, а 100 роликов — для более крупного сравнения. Подготовки полного корпуса из 10 000 видео в проекте нет.
 
@@ -19,9 +19,10 @@
 | Место | Модель | Recall@1 | Recall@5 | MRR |
 | ---: | --- | ---: | ---: | ---: |
 | 1 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
-| 2 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
-| 3 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
-| 4 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
+| 2 | Cosmos-Embed1-448p-anomaly-detection (FP16) | 75% | 92% | 0.828 |
+| 3 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
+| 4 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
+| 5 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
 
 **Победитель:** Qwen3-VL-Embedding-2B. В этом запуске использовались 100 видео MSR-VTT длительностью 15–30 секунд.
 
@@ -85,7 +86,7 @@ uv pip install -r requirements.txt
 python scripts/download_models.py
 ```
 
-Чтобы скачать только одну модель, добавь `--model qwen` или `--model bidirlm`. Для обновления локальных весов добавь `--force`.
+Чтобы скачать только одну модель, добавь `--model qwen`, `--model bidirlm` или `--model cosmos`. Для обновления локальных весов добавь `--force`.
 
 Подготовь все три набора данных: MSR-VTT на 100 роликов, его поднабор из 19 роликов и 100 аудиозаписей Clotho:
 
@@ -101,7 +102,7 @@ python scripts/prepare_all.py
 python scripts/run_streamlit.py
 ```
 
-Открой <http://localhost:8501>. Выбери **MSR-VTT 19-video subset**, **MSR-VTT test 100 videos** или **Clotho audio test (100 clips)**. Для видео доступны Qwen, два режима BidirLM и R3D-18 + SentenceTransformer. Для аудио доступна BidirLM audio ↔ text. Результаты сохраняются в `results/msrvtt_19/`, `results/msrvtt_100/` и `results/audio_100/`.
+Открой <http://localhost:8501>. Выбери **MSR-VTT 19-video subset**, **MSR-VTT test 100 videos** или **Clotho audio test (100 clips)**. Для видео доступны Qwen, Cosmos Embed1, два режима BidirLM и R3D-18 + SentenceTransformer. Cosmos использует восемь кадров 448×448 и загружает веса в FP16 на CUDA. Для аудио доступна BidirLM audio ↔ text. Результаты сохраняются в `results/msrvtt_19/`, `results/msrvtt_100/` и `results/audio_100/`.
 
 ## Запуск бенчмарка из терминала
 
@@ -112,6 +113,18 @@ python scripts/benchmark.py compare \
   --dataset dataset/msrvtt_100/annotations.json \
   --backend all
 ```
+
+Запуск только Cosmos на том же наборе из 100 видео MSR-VTT с CUDA/FP16:
+
+```bash
+python scripts/benchmark.py compare \
+  --dataset dataset/msrvtt_100/annotations.json \
+  --backend cosmos \
+  --device cuda \
+  --output results/cosmos_msrvtt_100.json
+```
+
+Сравнение `all` тоже включает Cosmos. Эта версия модели настроена на поиск аномалий, а тест здесь проводится на обычных видео MSR-VTT, поэтому результат будет сравнением между разными доменами.
 
 Запуск аудиобенчмарка:
 

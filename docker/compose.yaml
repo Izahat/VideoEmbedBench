@@ -56,6 +56,7 @@ services:
       DATASET_PATH: dataset/msrvtt_100/annotations.json
       MODEL_PATH: models/Qwen3-VL-Embedding-2B
       BIDIRLM_MODEL_PATH: models/BidirLM-Omni-2.5B-Embedding
+      COSMOS_MODEL_PATH: models/Cosmos-Embed1-448p-anomaly-detection
       DEVICE: auto
       MAX_FRAMES: 8
       HF_HOME: /home/bench/.cache/huggingface

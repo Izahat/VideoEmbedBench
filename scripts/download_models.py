@@ -16,6 +16,10 @@ MODELS = {
         "BidirLM/BidirLM-Omni-2.5B-Embedding",
         ROOT / "models/BidirLM-Omni-2.5B-Embedding",
     ),
+    "cosmos": (
+        "nvidia/Cosmos-Embed1-448p-anomaly-detection",
+        ROOT / "models/Cosmos-Embed1-448p-anomaly-detection",
+    ),
 }
 
 
@@ -31,6 +35,7 @@ def download(name: str, force: bool = False) -> Path:
         repo_id=repo_id,
         local_dir=str(destination),
         force_download=force,
+        ignore_patterns=["onnx/**"] if name == "cosmos" else None,
     )
     logging.info("Model ready: %s", destination)
     return destination

@@ -56,6 +56,7 @@ with st.sidebar:
     is_audio_choice = dataset_choice == "Clotho audio test (100 clips)"
     backend_options = ["BidirLM audio ↔ text"] if is_audio_choice else [
         "Qwen3-VL-Embedding-2B",
+        "Cosmos-Embed1-448p-anomaly-detection (FP16 on GPU)",
         "BidirLM native video (timestamps)",
         "BidirLM sampled-frame mean",
         "R3D-18 + SentenceTransformer",
@@ -70,6 +71,9 @@ with st.sidebar:
     max_frames = st.slider("Frames per video", 1, 64, int(os.getenv("MAX_FRAMES", "16")))
     if backend_name.startswith("Qwen"):
         model_path = st.text_input("Qwen: local path or Hugging Face ID", os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B"))
+    elif backend_name.startswith("Cosmos"):
+        cosmos_model_path = st.text_input("Cosmos: local path or Hugging Face ID", os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection"))
+        st.caption("Cosmos uses eight 448×448 frames per video and FP16 weights on CUDA.")
     if backend_name == "BidirLM audio ↔ text":
         bidirlm_model_path = st.text_input("BidirLM audio model: local path or Hugging Face ID", os.getenv("BIDIRLM_MODEL_PATH", "BidirLM/BidirLM-Omni-2.5B-Embedding"))
     elif backend_name.startswith("BidirLM"):
@@ -177,6 +181,9 @@ elif run:
                 if backend_name.startswith("Qwen"):
                     from video_embed_bench.models.qwen import create_qwen_backend
                     backend = create_qwen_backend(resolve_model_reference(model_path), max_frames)
+                elif backend_name.startswith("Cosmos"):
+                    from video_embed_bench.models.cosmos import create_cosmos_backend
+                    backend = create_cosmos_backend(resolve_model_reference(cosmos_model_path), device)
                 elif backend_name.startswith("BidirLM"):
                     from video_embed_bench.models.bidirlm import create_bidirlm_backend
                     mode = "frame-mean" if "frame mean" in backend_name else "native"

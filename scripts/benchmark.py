@@ -22,9 +22,10 @@ load_dotenv(ROOT / ".env")
 @app.command()
 def evaluate_dataset(
     dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/msrvtt_100/annotations.json")), "--dataset", "-d"),
-    backend: str = typer.Option("qwen", "--backend", help="qwen, r3d, bidirlm (native video), or bidirlm-frames"),
+    backend: str = typer.Option("qwen", "--backend", help="qwen, cosmos, r3d, bidirlm (native video), or bidirlm-frames"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
     bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
+    cosmos_model_path: Path = typer.Option(Path(os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection")), "--cosmos-model-path"),
     output: Path = typer.Option(Path(os.getenv("RESULTS_DIR", "results")), "--output", "-o"),
     device: str = typer.Option(os.getenv("DEVICE", "auto"), "--device"),
     max_frames: int = typer.Option(int(os.getenv("MAX_FRAMES", "16")), "--max-frames", min=1, max=64),
@@ -34,6 +35,9 @@ def evaluate_dataset(
     if backend == "qwen":
         from video_embed_bench.models.qwen import create_qwen_backend
         model = create_qwen_backend(model_path, max_frames)
+    elif backend == "cosmos":
+        from video_embed_bench.models.cosmos import create_cosmos_backend
+        model = create_cosmos_backend(cosmos_model_path, device)
     elif backend == "r3d":
         from video_embed_bench.models.r3d import create_r3d_backend
         model = create_r3d_backend(device, max_frames)
@@ -42,7 +46,7 @@ def evaluate_dataset(
         mode = "frame-mean" if backend == "bidirlm-frames" else "native"
         model = create_bidirlm_backend(bidirlm_model_path, max_frames, device, mode)
     else:
-        raise typer.BadParameter("backend must be qwen, r3d, bidirlm, bidirlm-native, or bidirlm-frames")
+        raise typer.BadParameter("backend must be qwen, cosmos, r3d, bidirlm, bidirlm-native, or bidirlm-frames")
     result = evaluate(samples, model)
     print_result(result)
     console.print(f"Saved detailed similarity matrix to [bold]{save_result(result, output)}[/bold]")
@@ -51,9 +55,10 @@ def evaluate_dataset(
 @app.command()
 def compare(
     dataset: Path = typer.Option(Path(os.getenv("DATASET_PATH", "dataset/msrvtt_100/annotations.json")), "--dataset", "-d"),
-    backend: str = typer.Option("all", "--backend", help="qwen, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all"),
+    backend: str = typer.Option("all", "--backend", help="qwen, cosmos, r3d, bidirlm-native, bidirlm-frames, bidirlm-both, or all"),
     model_path: Path = typer.Option(Path(os.getenv("MODEL_PATH", "models/Qwen3-VL-Embedding-2B")), "--model-path"),
     bidirlm_model_path: Path = typer.Option(Path(os.getenv("BIDIRLM_MODEL_PATH", "models/BidirLM-Omni-2.5B-Embedding")), "--bidirlm-model-path"),
+    cosmos_model_path: Path = typer.Option(Path(os.getenv("COSMOS_MODEL_PATH", "models/Cosmos-Embed1-448p-anomaly-detection")), "--cosmos-model-path"),
     output: Path = typer.Option(Path("results/comparison.json"), "--output", "-o"),
     device: str = typer.Option(os.getenv("DEVICE", "auto"), "--device"),
     max_frames: int = typer.Option(int(os.getenv("MAX_FRAMES", "16")), "--max-frames", min=1, max=64),
@@ -64,7 +69,7 @@ def compare(
     import json
     samples = load_dataset(dataset)
     if backend == "all":
-        names = ["qwen", "r3d", "bidirlm-native", "bidirlm-frames"]
+        names = ["qwen", "cosmos", "r3d", "bidirlm-native", "bidirlm-frames"]
     elif backend == "bidirlm-both":
         names = ["bidirlm-native", "bidirlm-frames"]
     else:
@@ -74,6 +79,9 @@ def compare(
         if name == "qwen":
             from video_embed_bench.models.qwen import create_qwen_backend
             model = create_qwen_backend(model_path, max_frames)
+        elif name == "cosmos":
+            from video_embed_bench.models.cosmos import create_cosmos_backend
+            model = create_cosmos_backend(cosmos_model_path, device)
         elif name == "r3d":
             from video_embed_bench.models.r3d import create_r3d_backend
             model = create_r3d_backend(device, max_frames)

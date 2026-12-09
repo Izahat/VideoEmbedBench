@@ -7,10 +7,10 @@ Benchmark video-text and audio-text retrieval with Qwen3-VL-Embedding-2B, BidirL
 - `dataset/msrvtt_100/`: 100 MSR-VTT `test_1k` clips, filtered to 15–30 seconds.
 - `dataset/msrvtt_19/`: a 19-clip subset that reuses files from `msrvtt_100`.
 - `dataset/audio_100/`: 100 Clotho audio clips with five captions each.
-- `models/Qwen3-VL-Embedding-2B/` and `models/BidirLM-Omni-2.5B-Embedding/`: local Hugging Face model snapshots.
+- `models/Qwen3-VL-Embedding-2B/`, `models/BidirLM-Omni-2.5B-Embedding/`, and `models/Cosmos-Embed1-448p-anomaly-detection/`: local Hugging Face model snapshots.
 - `results/`: benchmark JSON files, separated by dataset.
 
-Model pages: [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B) and [BidirLM-Omni-2.5B-Embedding](https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding).
+Model pages: [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B), [BidirLM-Omni-2.5B-Embedding](https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding), and [Cosmos-Embed1-448p-anomaly-detection](https://huggingface.co/nvidia/Cosmos-Embed1-448p-anomaly-detection).
 
 The MSR-VTT captions form the retrieval queries. The benchmark reports Recall@1, Recall@5, and MRR. The 19-video set is a quick local subset; the 100-video set is the larger comparison set. The full 10,000-video corpus workflow is not included.
 
@@ -19,9 +19,10 @@ The MSR-VTT captions form the retrieval queries. The benchmark reports Recall@1,
 | Rank | Model | Recall@1 | Recall@5 | MRR |
 | ---: | --- | ---: | ---: | ---: |
 | 1 | Qwen3-VL-Embedding-2B | 76% | 94% | 0.843 |
-| 2 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
-| 3 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
-| 4 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
+| 2 | Cosmos-Embed1-448p-anomaly-detection (FP16) | 75% | 92% | 0.828 |
+| 3 | BidirLM Native (timestamps) | 71% | 91% | 0.800 |
+| 4 | BidirLM Sampled Frames | 67% | 88% | 0.771 |
+| 5 | R3D-18 + SentenceTransformer | 13% | 40% | 0.244 |
 
 **Winner:** Qwen3-VL-Embedding-2B. This run used 100 MSR-VTT videos, each 15–30 seconds long.
 
@@ -85,7 +86,7 @@ Download model weights into `models/`. Hugging Face shows per-file transfer prog
 python scripts/download_models.py
 ```
 
-To download only one model, use `--model qwen` or `--model bidirlm`. To refresh a local model snapshot, add `--force`.
+To download only one model, use `--model qwen`, `--model bidirlm`, or `--model cosmos`. To refresh a local model snapshot, add `--force`.
 
 Prepare all three datasets (MSR-VTT 100, its 19-clip subset, and Clotho audio 100):
 
@@ -101,7 +102,7 @@ Start the interface:
 python scripts/run_streamlit.py
 ```
 
-Open <http://localhost:8501>. Select **MSR-VTT 19-video subset**, **MSR-VTT test 100 videos**, or **Clotho audio test (100 clips)**. Video datasets offer Qwen, both BidirLM video modes, and R3D-18 + SentenceTransformer. The audio dataset offers BidirLM audio ↔ text. Results are saved under `results/msrvtt_19/`, `results/msrvtt_100/`, and `results/audio_100/`.
+Open <http://localhost:8501>. Select **MSR-VTT 19-video subset**, **MSR-VTT test 100 videos**, or **Clotho audio test (100 clips)**. Video datasets offer Qwen, Cosmos Embed1, both BidirLM video modes, and R3D-18 + SentenceTransformer. Cosmos uses eight 448×448 frames and loads its weights in FP16 on CUDA. The audio dataset offers BidirLM audio ↔ text. Results are saved under `results/msrvtt_19/`, `results/msrvtt_100/`, and `results/audio_100/`.
 
 ## Run a benchmark from the terminal
 
@@ -112,6 +113,18 @@ python scripts/benchmark.py compare \
   --dataset dataset/msrvtt_100/annotations.json \
   --backend all
 ```
+
+Run Cosmos alone on the same 100-video MSR-VTT set with CUDA/FP16:
+
+```bash
+python scripts/benchmark.py compare \
+  --dataset dataset/msrvtt_100/annotations.json \
+  --backend cosmos \
+  --device cuda \
+  --output results/cosmos_msrvtt_100.json
+```
+
+The `all` comparison also includes Cosmos. This anomaly-focused checkpoint is being evaluated here on general MSR-VTT videos, so treat its score as a cross-domain comparison.
 
 For audio:
 
